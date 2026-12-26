@@ -244,6 +244,11 @@ function compose(c) {
     };
     return;
   }
+  if (admin) {
+    box.textContent =
+      "Pilot case · Open the private customer chat to test, or take over to reply as an operator.";
+    return;
+  }
   const next =
     new Date(Date.now() + 19800000 + 86400000).getUTCDay() === 0
       ? "Day after tomorrow"
@@ -268,10 +273,19 @@ function compose(c) {
   };
 }
 async function load() {
-  let data = await api("chats");
+  const filters = {
+    q: $("search").value.trim(),
+    reason: $("reason").value,
+    state: $("state").value,
+  };
+  const pageAt = (offset) =>
+    admin
+      ? api("search", { ...filters, offset })
+      : api("chats?offset=" + offset);
+  let data = await pageAt(0);
   if (!admin && !data.length) data = await api("demo", {});
   while (data.length < limit && data.length && data.length % 50 === 0) {
-    const page = await api("chats?offset=" + data.length);
+    const page = await pageAt(data.length);
     if (!page.length) break;
     data.push(...page);
   }
@@ -324,7 +338,23 @@ for (const status of [
   $("state").add(new Option(status, status));
 for (const [key, value] of Object.entries(labels))
   $("reason").add(new Option(value, key));
-for (const field of ["search", "state", "reason"]) $(field).oninput = render;
+let filterTimer;
+function reloadFilters() {
+  if (busy) {
+    filterTimer = setTimeout(reloadFilters, 300);
+    return;
+  }
+  limit = 50;
+  run(load);
+}
+for (const field of ["search", "state", "reason"])
+  $(field).oninput = () => {
+    render();
+    if (admin) {
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(reloadFilters, 400);
+    }
+  };
 $("refresh").onclick = () => run(load);
 $("more").onclick = () => {
   limit += 50;
@@ -348,7 +378,10 @@ if (admin) {
   $("reset").textContent = "Exit pilot";
 }
 run(load);
-setInterval(() => {
-  if (!document.hidden && !document.querySelector("#composer input")?.value)
-    run(load);
-}, 15000);
+setInterval(
+  () => {
+    if (!document.hidden && !document.querySelector("#composer input")?.value)
+      run(load);
+  },
+  admin ? 60000 : 15000,
+);

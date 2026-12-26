@@ -90,7 +90,7 @@ Start with the exported fetch and scheduled functions. The rest of the file supp
 | change | Claims a conversation by ID and optional scope for up to three minutes. Calls the supplied action, saves its result and releases the lease. A competing writer gets 409. |
 | save | Defined inside change so it remembers this row and its lease. Saves the JSON, a retry or reminder deadline and optional release. It checks for STOP and records suppression before contacting the TMS. |
 | operator | Accepts takeover, release or a permitted template. Taking control cancels the pending proposal. Closed and in-flight cases are protected. |
-| list | Returns up to 50 rows in update order for one scope. It removes the contact digest from the response. |
+| list | Returns up to 50 rows in update order for one scope. Pilot search filters by AWB, brand, city, status and reason before pagination. It removes the contact digest from the response. |
 | scheduled | Runs without a browser. Checks due cases, advances reminders, retries pending writes, expires old demo sessions and polls pilot pages. Cursor updates and inserts share a batch so an interrupted import can safely restart. |
 
 The anonymous callbacks inside route hand the selected case to turn or operator. The callbacks in scheduled extract case IDs, turn feed rows into new conversations and flatten their fields into groups of SQL values. A timer update checks the previous updated value and requires an unlocked record. This protects a customer reply that arrived while a reminder was being prepared.
@@ -177,12 +177,12 @@ There are three safeguards. A database uniqueness constraint prevents duplicate 
 | api | Sends a request with the browser's session ID and, for the pilot, operator authorization. Returns parsed JSON or raises an error for the screen. |
 | metrics | Counts loaded contacts and acknowledged outcomes, computes the rescue percentage and calculates the median resolution time. For two middle values it averages them. |
 | render | Applies search and filters, selects a matching case and redraws the conversation, room link, timeline and details. It skips rebuilding an unchanged conversation to protect typing. |
-| compose | Chooses customer input, confirmation chips, approved operator templates or a closed-state message. Its submit callbacks call send. |
-| load | Fetches the list, initializes a fresh demo if necessary, fetches extra requested pages, then updates metrics, UI and sync time. |
+| compose | Chooses demo customer input, confirmation chips, approved operator templates or a closed-state message. In the pilot the customer must use the separate room. Its submit callbacks call send. |
+| load | Fetches the list, initializes a fresh demo if necessary, fetches extra requested pages, then updates metrics, UI and sync time. The internal pageAt helper chooses the pilot search or demo endpoint for a given offset. |
 | run | Prevents overlapping browser actions, catches connection errors and resets the busy flag even on failure. |
 | send | Captures the selected case ID, submits a message or operator action, then reloads the list. |
 
-The list click handler changes the selected ID. Search and both dropdowns call render. Refresh calls load. Load more increases the page limit. The pilot button opens the dialog and its form saves the key in the current tab's session storage. Cancel closes the dialog. New demo clears the session and reloads. The interval callback refreshes visible, idle views. The private key should stay on a trusted device.
+The list click handler changes the selected ID. Search and both dropdowns call render. For pilot searches, reloadFilters waits briefly for typing to pause and requests matching cases from the entire tenant. Refresh calls load. Load more increases the page limit. The pilot button opens the dialog and its form saves the key in the current tab's session storage. Cancel closes the dialog. New demo clears the session and reloads. The interval callback refreshes visible, idle views. The private key should stay on a trusted device.
 
 ## 8. The customer interface
 

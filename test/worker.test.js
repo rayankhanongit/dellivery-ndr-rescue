@@ -37,6 +37,7 @@ function setup() {
 const sample = {
   brand: "Test",
   reason_code: "COD_NOT_READY",
+  city: "Delhi",
   awb: "AWB1",
   ndr_id: "NDR1",
   customer: { phone: "0000000000" },
@@ -79,7 +80,7 @@ test("eval contract, encrypted credential and contact suppression", async (t) =>
   assert.deepEqual((await (await open("AWB2")).json()).messages, []);
 });
 test("cron follows pages, deduplicates, and sends a reminder", async (t) => {
-  const { env, db } = setup();
+  const { env, db, post } = setup();
   env.TMS_KEY = "pilot";
   const scope = await digest("pilot");
   t.mock.method(globalThis, "fetch", async (url) => {
@@ -93,6 +94,20 @@ test("cron follows pages, deduplicates, and sends a reminder", async (t) => {
     1,
   );
   assert.ok(db.prepare("SELECT finished FROM sync").get().finished);
+  env.OPS_KEY = "test-operator";
+  const headers = { Authorization: "Bearer " + env.OPS_KEY };
+  const hits = await (
+    await post("search", { q: "awb1", reason: "COD_NOT_READY" }, headers)
+  ).json();
+  assert.equal(hits.length, 1);
+  assert.equal(
+    (await post("chats/" + hits[0].id, { text: "Yes" }, headers)).status,
+    400,
+  );
+  assert.deepEqual(
+    await (await post("search", { state: "Closed" }, headers)).json(),
+    [],
+  );
   db.exec("UPDATE chats SET due=1,data=json_set(data,'$.due',1)");
   await worker.scheduled({}, env);
   assert.ok(

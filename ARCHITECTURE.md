@@ -44,7 +44,7 @@ Scope is a key digest or a demo session namespace. The phone is discarded after 
 ## Trade-offs and failure boundaries
 
 - Local similarity matching and explicit rules keep sensitive text in the Worker. Decisions are explainable and require no inference credits. Unfamiliar dialects, conflicting intents and unusual address formats can need manual review.
-- A web chat supports real two-way testing in separate browser tabs. There is no push notification or proof that a customer read the message. The dashboard refreshes every 15 seconds when visible, with drafts protected. Customer chat checks every ten seconds.
+- A web chat supports real two-way testing in separate browser tabs. There is no push notification or proof that a customer read the message. The dashboard refreshes every 15 seconds in demo mode or 60 seconds in pilot mode when visible, with drafts protected. Customer chat checks every ten seconds.
 - Private room URLs are bearer capabilities. Anyone with a link can reply. Operator replies are approved templates. This is a sandbox, with no production identity verification, role hierarchy or compliance certification. Free-tier quotas can interrupt service. The demo expires inactive sessions after about a day. Production would require retention enforcement for pilot data, key rotation, stronger access controls, abuse limits and a dead-letter queue.
 - Timeline rows represent business events. Network retries are internal. Acknowledged outcomes are operational proxies. Add final delivery scans and reconciliation against courier manifests before estimating real savings.
 - The live deployment uses plain browser JavaScript, CSS and a Worker. No framework build server, paid database, external LLM or phone service runs in the request path.

@@ -203,11 +203,27 @@ function operator(c, body) {
     throw problem(400);
   return reply(c, say(c, body.template));
 }
-async function list(env, scope, offset) {
+async function list(env, scope, offset, filters = {}) {
+  const clauses = ["scope=?"];
+  const params = [scope];
+  if (filters.q) {
+    clauses.push(
+      "instr(lower(json_extract(data,'$.brand')||' '||json_extract(data,'$.city')||' '||json_extract(data,'$.awb')),?)>0",
+    );
+    params.push(String(filters.q).trim().toLowerCase());
+  }
+  for (const key of ["reason", "state"]) {
+    if (filters[key]) {
+      clauses.push("json_extract(data,'$." + key + "')=?");
+      params.push(String(filters[key]));
+    }
+  }
   const { results } = await query(
     env,
-    "SELECT data FROM chats WHERE scope=? ORDER BY updated DESC,id LIMIT 50 OFFSET ?",
-    scope,
+    "SELECT data FROM chats WHERE " +
+      clauses.join(" AND ") +
+      " ORDER BY updated DESC,id LIMIT 50 OFFSET ?",
+    ...params,
     offset,
   ).all();
   return json(
@@ -276,6 +292,8 @@ async function route(req, env) {
     : "demo:" + session;
   if (path === "/api/status")
     return json({ pilot: !!env.TMS_KEY, admin: !!admin });
+  if (path === "/api/search" && admin && post)
+    return list(env, scope, Math.max(0, Number(body.offset) || 0), body);
   if (path === "/api/chats" && !post)
     return list(
       env,
@@ -288,7 +306,8 @@ async function route(req, env) {
   }
   const id = path.match(/^\/api\/chats\/([\w-]+)$/)?.[1];
   if (!id || !post) throw problem(404);
-  if (!body.action && (!text || text.length > 1000)) throw problem(400);
+  if (!body.action && (admin || !text || text.length > 1000))
+    throw problem(400);
   return messages(
     await change(env, id, scope, (c, io) =>
       body.action ? operator(c, body) : turn(c, text, io),
