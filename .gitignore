@@ -1,0 +1,12 @@
+.private/
+.wrangler/
+node_modules/
+.env*
+!.env.example
+.dev.vars*
+dist/
+*.log
+*.sqlite*
+*.zip
+*.jsonl
+coverage/
