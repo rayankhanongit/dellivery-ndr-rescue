@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Rescue Desk · Dellivery</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/desk.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="logo">
+          <svg width="32" height="32" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="9" fill="#9df1bd" />
+            <path
+              d="M7 11l9-5 9 5v10l-9 5-9-5zM7 11l9 5 9-5M16 16v10M12 8l9 5"
+              fill="none"
+              stroke="#102621"
+              stroke-width="2"
+              stroke-linejoin="round"
+            /></svg
+          >Rescue Desk
+        </div>
+        <span class="org">Dellivery &nbsp; / &nbsp; Last mile</span
+        ><span class="spacer"></span><button id="pilot">Pilot login</button
+        ><button id="reset">New demo</button><span class="avatar">OP</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <div>
+          <h1>Delivery exceptions</h1>
+          <p id="sub">Private demo · Simulated deliveries and TMS writes</p>
+        </div>
+        <span id="sync" role="status">Connecting…</span>
+      </div>
+      <section id="metrics"></section>
+      <div class="workspace">
+        <section class="queue">
+          <div class="row">
+            <h2>Inbox <small id="total"></small></h2>
+            <button
+              id="refresh"
+              title="Refresh inbox"
+              aria-label="Refresh inbox"
+            >
+              ↻
+            </button>
+          </div>
+          <div class="filters">
+            <input
+              id="search"
+              placeholder="Search AWB, city or brand"
+              aria-label="Search shipments"
+            /><select id="state" aria-label="Status">
+              <option value="">All statuses</option></select
+            ><select id="reason" aria-label="Failure reason">
+              <option value="">All reasons</option>
+            </select>
+          </div>
+          <div id="list"></div>
+          <button id="more" hidden>Load more</button>
+        </section>
+        <section class="conversation">
+          <div id="title" class="row"></div>
+          <div id="chat" role="log"></div>
+          <div id="composer"></div>
+        </section>
+        <aside>
+          <div class="row"><h2>Shipment details</h2></div>
+          <div id="details"></div>
+          <h2>Activity</h2>
+          <div id="timeline"></div>
+        </aside>
+      </div>
+      <p id="notice" role="alert"></p>
+      <dialog id="login">
+        <h2>Private pilot</h2>
+        <p>For operators with a configured sandbox tenant.</p>
+        <form>
+          <input
+            id="password"
+            aria-label="Operator key"
+            placeholder="Operator key"
+            type="password"
+            required
+          /><button class="primary">Sign in</button>
+        </form>
+        <button type="button" id="dismiss">Cancel</button>
+      </dialog>
+    </main>
+  </body>
+</html>

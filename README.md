@@ -1,0 +1,101 @@
+# Dellivery NDR Rescue
+
+[Open Rescue Desk](https://dellivery-rescue.rayankhanongit.workers.dev) · [Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md) · [Interview guide](docs/interview-guide.md) · [Test record](docs/verification.md)
+
+A failed-delivery inbox, multilingual web chat and TMS write-back agent for the [AccioJob India AI Open](https://acciojob.com/aiopen) FDE Build track. The agent combines a small local text classifier with rules, validated fields and explicit customer confirmation. No model API key or paid service is needed.
+
+## Try it in a private window
+
+1. Open the live site. No credentials are required. Each browser session gets eight fictional examples. Demo writes are simulated. Avoid personal information.
+2. Find **DEMO10482**, pick the suggested morning slot and reply **Yes**. Watch the status, metrics and timeline change.
+3. Find **DEMO10483**. Send `Flat 8, Lake Road, near Main Gate, PIN 999999`, correct it to `110016` and confirm. Demo serviceability uses a short fixture list. Evaluator and pilot requests use the sandbox PIN endpoint.
+4. On an open shipment, click **Customer chat** to open a separate customer tab. Choose **Take over** in the desk, send an approved operator reply and switch back. Click **Resume agent** to restore automation. Send **STOP** from the customer tab to opt out.
+5. Use **New demo** for a fresh session. The two completed examples are seeded fixtures. **Pilot login** is private and unnecessary for grading. With a configured operator key it opens the live sandbox inbox. Actions there can change sandbox shipments.
+
+## Feature status
+
+| Area | Implementation |
+|---|---|
+| M1 | [Discovery note](docs/discovery.md) with workflow, cohort metrics and risks |
+| M2 | Paginated polling, key-specific pacing, backoff, durable pending actions and stable idempotency keys |
+| M3 | English, Hindi, Hinglish and Tamil, reasons and follow-ups, address and PIN checks, return, re-attempt and prepaid confirmation, reminder and handoff |
+| M4 | Five sandbox mutations, per-case transcript and event history |
+| M5 | Search, filters, live refresh, separate customer chat, template-based human control and metrics for loaded cases |
+| M6 | No external prompts or raw application logs, approved response copy, local suppression plus TMS opt-out |
+| G1 / G2 | Offline harness and proxy cost, per-brand tone, language and action configuration in src/agent.js |
+| Bonus | Live serviceability lookup and native Hindi and Tamil scripts. Outbound voice is out of scope. |
+
+## Run locally
+
+Use Node.js 24 and npm. The lockfile pins the toolchain. Local development uses Wrangler and a local D1 database.
+
+```sh
+npm ci
+npx wrangler d1 execute dellivery-rescue --local --file schema.sql
+npm test
+npm run dev
+```
+
+Open the local URL Wrangler prints. Demo mode needs no secrets. For sandbox use, copy [.env.example](.env.example) to **.dev.vars** in the root. Keep the file private.
+
+| Variable | Purpose |
+|---|---|
+| ENABLE_EVAL | String `true` enables the exact evaluation endpoints. Enabled on the submission deployment in wrangler.jsonc. Set to `false` after evaluation. |
+| VAULT_KEY | Base64 encoding of 32 random bytes for encrypting evaluator keys. Required for evaluator starts. Keep stable across deploys. |
+| OPS_KEY | Long random secret for the private pilot desk. Separate from the TMS key. |
+| TMS_KEY | Optional pilot key from the [sandbox](https://d2fx6o52qv8n2b.cloudfront.net/). POST JSON with a name to /v1/sandbox/tenants. Only a configured pilot is polled. |
+
+Generate separate random values locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`. Do not share output, commit private files or put keys in browser URLs. The database ID in Wrangler configuration is a resource identifier. Replace it with your own for a fork.
+
+## Grader API
+
+Send JSON with Content-Type application/json. Use a sandbox key and an open AWB belonging to it. The message request waits for the agent's write attempts. Test with synthetic shipments only.
+
+```http
+POST /api/eval/conversations
+{"awb":"<open AWB>","tms_api_key":"<sandbox key>"}
+
+200
+{"conversation_id":"<id>","messages":[{"text":"..."}]}
+
+POST /api/eval/conversations/{id}/messages
+{"text":"Tomorrow evening"}
+
+200
+{"messages":[{"text":"..."}]}
+```
+
+If tomorrow is Sunday, choose another valid day. Confirm separately. Closed conversations can return an empty messages list. A 409 can indicate an overlapping turn. A missing or closed NDR can return 404. Retry temporary failures with backoff. Never assume success from a timeout.
+
+## Evaluation and cost
+
+Extract the supplied sample file outside Git and run the command below. Without a path, npm run eval reads .private/pack/sample_conversations.jsonl. The pack and keys are excluded.
+
+```sh
+npm run eval -- /path/to/sample_conversations.jsonl
+node scripts/smoke.js
+```
+
+Smoke checks the live site's HTTP status. **When both TMS_KEY and SMOKE_AWB are in the shell environment, it schedules a real sandbox retry** and verifies one timeline entry. Use only a fresh disposable NDR with no previous retry. The script targets this submission's Worker.
+
+The harness counts acknowledged reschedules, address corrections and payment-link requests as rescue proxies. With zero incremental provider fees and 183 such sample outcomes, the incremental service cost is ₹0 per proxy. Set RUN_COST_INR to model operating costs. Real cost per incremental delivery needs a control group and final scans. Labour, devices and internet are excluded.
+
+## Deploy a fork on Cloudflare Free
+
+Use a free account, authenticate with Wrangler and choose a unique Worker name. Keep the free plan. Create the D1 database once and update the database ID in wrangler.jsonc. Apply the schema to that database. Deploy and provision private secrets using Wrangler's interactive prompts. Set only the secrets you need.
+
+```sh
+npx wrangler login
+npx wrangler d1 create dellivery-rescue
+npx wrangler d1 execute dellivery-rescue --remote --file schema.sql
+npm run deploy
+npx wrangler secret put VAULT_KEY
+npx wrangler secret put OPS_KEY
+npx wrangler secret put TMS_KEY
+```
+
+The one-minute scheduled trigger runs on Cloudflare after deployment. No local computer is needed for hosting. Confirm the script URL, secret bindings, database and scheduled events in the dashboard. Monitor the [Worker limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 free quotas](https://developers.cloudflare.com/d1/platform/pricing/). A free deployment can stop serving requests when quotas are exhausted. There is no uptime guarantee. For a production rollout, see the limitations in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## AI usage log
+
+On 26 December 2026 the applicant supplied the brief, pilot pack, submission constraints, account access and zero-cost requirement. OpenAI Codex assisted with research and generated the implementation, UI, tests, deployment configuration, evaluation and documentation. Codex ran the checks recorded in [verification](docs/verification.md), created the repository and deployed the Worker under the applicant's authorization. The public examples influenced design and tuning. This work involved substantial AI assistance. The runtime uses a local classifier with hand-written examples and multilingual templates. It sends no prompts to a generative model. The applicant must independently review, test and explain the work before making any submission declaration.

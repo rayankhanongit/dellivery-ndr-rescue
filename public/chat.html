@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dellivery · Customer chat</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/chat.js"></script>
+  </head>
+  <body class="mobileChat">
+    <main class="conversation">
+      <header class="row">
+        <div class="logo">Dellivery</div>
+        <span id="brand"></span>
+      </header>
+      <div id="chat" role="log"></div>
+      <div id="composer">
+        <p id="status" role="status">Connecting…</p>
+        <form>
+          <input
+            maxlength="1000"
+            required
+            aria-label="Message"
+            placeholder="Message"
+          /><button class="primary">Send →</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "dellivery-rescue",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "vars": { "ENABLE_EVAL": "true" },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dellivery-rescue",
+      "database_id": "c6112ef6-df5b-48a3-a51f-26d642fe7914",
+    },
+  ],
+}
