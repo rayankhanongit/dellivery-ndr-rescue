@@ -98,4 +98,6 @@ The one-minute scheduled trigger runs on Cloudflare after deployment. No local c
 
 ## AI usage log
 
-On 26 December 2026 the applicant supplied the brief, pilot pack, submission constraints, account access and zero-cost requirement. OpenAI Codex assisted with research and generated the implementation, UI, tests, deployment configuration, evaluation and documentation. Codex ran the checks recorded in [verification](docs/verification.md), created the repository and deployed the Worker under the applicant's authorization. The public examples influenced design and tuning. This work involved substantial AI assistance. The runtime uses a local classifier with hand-written examples and multilingual templates. It sends no prompts to a generative model. The applicant must independently review, test and explain the work before making any submission declaration.
+**Development · 26 December 2026** — An AI coding assistant generated the application code, interface, tests and documentation. It also ran the evaluation and deployed the service. The supplied conversations informed the design and tuning. See the [verification record](docs/verification.md) for results and limitations.
+
+**Runtime** — A local classifier routes customer messages. Rules validate delivery details and require confirmation before a booking, address change, payment switch or return. Customer messages stay out of generative AI prompts.
