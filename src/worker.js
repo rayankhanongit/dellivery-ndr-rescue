@@ -234,6 +234,22 @@ async function list(env, scope, offset, filters = {}) {
     }),
   );
 }
+// One on-demand scan over the whole scope. Return bucket counts only.
+async function insights(env, scope) {
+  const { results } = await query(
+    env,
+    `WITH facts AS (
+    SELECT json_extract(data,'$.reason') reason,
+           json_extract(data,'$.outcome') outcome,
+           (json_extract(data,'$.closed')-json_extract(data,'$.created')) / 60000.0 minutes
+      FROM chats WHERE scope=?
+  ) SELECT reason, outcome,
+     CASE WHEN minutes IS NULL THEN -1 WHEN minutes<15 THEN 0 WHEN minutes<60 THEN 1 WHEN minutes<120 THEN 2 ELSE 3 END bucket,
+     count(*) n FROM facts GROUP BY 1,2,3`,
+    scope,
+  ).all();
+  return json(results);
+}
 async function route(req, env) {
   const url = new URL(req.url),
     path = url.pathname;
@@ -290,6 +306,7 @@ async function route(req, env) {
   const scope = admin
     ? await digest(env.TMS_KEY || "pilot")
     : "demo:" + session;
+  if (path === "/api/insights" && !post) return insights(env, scope);
   if (path === "/api/status")
     return json({ pilot: !!env.TMS_KEY, admin: !!admin });
   if (path === "/api/search" && admin && post)

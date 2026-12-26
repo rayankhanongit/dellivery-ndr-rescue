@@ -1,3 +1,4 @@
+import { digits, normalize, uncertain } from "./language.js";
 import { languages, say } from "./copy.js";
 import { classify } from "./model.js";
 export const brands = {
@@ -71,6 +72,8 @@ export function tick(c, now = Date.now()) {
   }
 }
 function language(text, prev) {
+  if (/\b(naalai|nalai|kaalai|maalai|mathiyam|venum)\b/i.test(text))
+    return "ta";
   if (/[\u0900-\u097f]/.test(text)) return "hi";
   if (/[\u0b80-\u0bff]/.test(text)) return "ta";
   if (
@@ -161,7 +164,7 @@ export function parseAddress(text, old = {}) {
   return a;
 }
 const affirmative =
-  /^(?:yes|y|yeah|yep|sure|ok(?:ay)?|correct|confirm(?:ed)?|go ahead|proceed|sounds good|absolutely|bilkul|kar do|pakka|बिल्कुल|ठीक है|சரி தான்|haan|han|ji|sahi|theek|हाँ|हां|जी|सही|ஆம்|சரி)(?:[ ,.!।]*(?:please|correct|confirm|do it|go ahead|proceed|kar do|hai|sahi hai|bilkul|ji|सही है|करें|சரி))*[ ,.!।]*$/i;
+  /^(?:seri|sari|yes|y|yeah|yep|sure|ok(?:ay)?|correct|confirm(?:ed)?|go ahead|proceed|sounds good|absolutely|bilkul|kar do|pakka|बिल्कुल|ठीक है|சரி தான்|haan|han|ji|sahi|theek|हाँ|हां|जी|सही|ஆம்|சரி)(?:[ ,.!।]*(?:please|correct|confirm|do it|go ahead|proceed|kar do|hai|sahi hai|bilkul|ji|हाँ|हां|सही है|करें|சரி))*[ ,.!।]*$/i;
 export function isStop(t) {
   return /^\s*(?:please\s+)?(?:stop(?! wasting)|unsubscribe|opt[ -]?out|do not (?:message|contact)|don't (?:message|contact)|मैसेज बंद|संदेश बंद|நிறுத்து)(?:$|[\s.!।,])/i.test(
     t,
@@ -184,7 +187,7 @@ function propose(c, p) {
   )
     return handoff(c);
   c.pending = p;
-  return reply(c, summary(c, p) + " " + say(c, "confirm"));
+  return reply(c, summary(c, p) + " — " + say(c, "confirm"));
 }
 function handoff(c) {
   const answer = reply(c, say(c, "human"));
@@ -239,11 +242,11 @@ export async function commit(c, io, now = Date.now()) {
 }
 export async function turn(c, text, io, now = Date.now()) {
   if (c.outcome === "opt_out") return;
-  const t = text.trim().toLowerCase().replaceAll("’", "'");
+  const t = normalize(text);
   if (c.closed && !isStop(t)) return;
   log(c, text, "customer", now);
   c.due = null;
-  const lang = language(t, c.lang);
+  const lang = language(text.trim(), c.lang);
   if (policy(c).languages.includes(lang)) c.lang = lang;
   if (isStop(t)) {
     c.outbox = { action: "opt_out" };
@@ -287,6 +290,16 @@ export async function turn(c, text, io, now = Date.now()) {
     c.draft = null;
     return reply(c, say(c, "redirect"));
   }
+  if (
+    /already paid|charged twice|payment failed|पैसे कट|भुगतान कर दिया|பணம் செலுத்திவிட்டேன்/.test(
+      t,
+    )
+  )
+    return handoff(c);
+  if (uncertain(t)) {
+    delete c.draft;
+    return reply(c, say(c, "clarify"));
+  }
   if (/human|speak to (a |an )?agent|support team|agent please/.test(t))
     return handoff(c);
   if (
@@ -325,6 +338,13 @@ export async function turn(c, text, io, now = Date.now()) {
   }
   if (/(?:\d[ -]?){10}/.test(t)) return reply(c, say(c, "address"));
   const intent = classify(t);
+  if (intent === "human") return handoff(c);
+  if (
+    ["prepaid", "rto"].includes(intent) &&
+    !c.draft &&
+    !/\b(not|never|no|don't|nahi|without)\b|नहीं|வேண்டாம்/.test(t)
+  )
+    return propose(c, { action: intent });
   if (
     c.draft?.action === "address_update" ||
     /\d{5,}|address|landmark|flat |house |pincode|पता|முகவரி/.test(t) ||
@@ -332,7 +352,7 @@ export async function turn(c, text, io, now = Date.now()) {
     (c.reason === "ADDRESS_ISSUE" && /\d/.test(t))
   ) {
     const a = parseAddress(
-      text,
+      digits(text),
       c.draft?.action === "address_update"
         ? c.draft
         : { action: "address_update", city: c.city },
@@ -353,6 +373,8 @@ export async function turn(c, text, io, now = Date.now()) {
     }
     return propose(c, a);
   }
-  if (intent === "human") return handoff(c);
-  return reply(c, say(c, intent));
+  return reply(
+    c,
+    say(c, ["prepaid", "rto"].includes(intent) ? "redirect" : intent),
+  );
 }

@@ -141,3 +141,26 @@ test("demo isolation, human control and customer chat", async () => {
   );
   assert.ok((await post(path, { action: "release" }, headers)).ok);
 });
+test("insights are scoped to one session and never contain customer text", async () => {
+  const { env, post } = setup();
+  const headers = { "X-Session": crypto.randomUUID() };
+  await post("demo", {}, headers);
+  await post("demo", {}, { "X-Session": crypto.randomUUID() });
+  const response = await worker.fetch(
+    new Request("https://unit.test/api/insights", { headers }),
+    env,
+  );
+  assert.equal(response.status, 200);
+  const groups = await response.json();
+  assert.equal(
+    groups.reduce((total, row) => total + row.n, 0),
+    8,
+  );
+  for (const row of groups)
+    assert.deepEqual(Object.keys(row).sort(), [
+      "bucket",
+      "n",
+      "outcome",
+      "reason",
+    ]);
+});

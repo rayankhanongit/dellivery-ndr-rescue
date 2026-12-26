@@ -15,7 +15,7 @@ export async function demo() {
     samples.map(async ([brand, reason_code, city, language, pin], i) => {
       const awb = "DEMO" + (10482 + i);
       const now = Date.now();
-      const opened = now - i * 120000;
+      const opened = now - (i + 1) * 120000;
       const c = start(
         { awb, ndr_id: awb, brand, reason_code, city, language },
         crypto.randomUUID(),
@@ -38,6 +38,20 @@ export async function demo() {
                 ? opened + 120000
                 : opened + 300000;
         });
+      }
+      if (i === 0) {
+        const day =
+          new Date(now + 19800000 + 86400000).getUTCDay() === 0
+            ? "Day after tomorrow"
+            : "Tomorrow";
+        await turn(
+          c,
+          day + " works for me. Can you come in the evening?",
+          {},
+          now,
+        );
+        c.events[2].at = now - 65000;
+        c.events[3].at = now - 60000;
       }
       c.samplePin = pin;
       return c;

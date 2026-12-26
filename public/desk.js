@@ -1,3 +1,4 @@
+import { drawReport } from "./insights.js";
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
   String(value ?? "")
@@ -103,6 +104,38 @@ function metrics() {
     )
     .join("");
 }
+async function showView(insights) {
+  if (insights) {
+    $("insightsView").disabled = true;
+    try {
+      const data = await api("insights");
+      drawReport($("report"), data, labels);
+      $("notice").textContent = "";
+    } catch (e) {
+      $("notice").textContent = e.message;
+      return;
+    } finally {
+      $("insightsView").disabled = false;
+    }
+  }
+  $("inbox").hidden = insights;
+  $("metrics").hidden = insights;
+  $("report").hidden = !insights;
+  $("heading").textContent = insights
+    ? "Recovery insights"
+    : "Delivery exceptions";
+  $("sub").textContent = insights
+    ? (admin ? "Pilot" : "Simulated demo") +
+      " · All shipments · Reopen to refresh"
+    : admin
+      ? "Pilot · Metrics cover loaded shipments"
+      : "Dellivery  /  Demo workspace · Simulated shipments";
+  $("inboxView").setAttribute("aria-pressed", String(!insights));
+  $("insightsView").setAttribute("aria-pressed", String(insights));
+  $("sync").hidden = insights;
+}
+$("inboxView").onclick = () => showView(false);
+$("insightsView").onclick = () => showView(true);
 function render() {
   const q = $("search").value.trim().toLowerCase();
   const filtered = rows.filter(
@@ -122,7 +155,13 @@ function render() {
           '" data-id="' +
           esc(c.id) +
           '"><div class="split">' +
+          '<span class="brand"><span class="stamp stamp' +
+          (c.brand.charCodeAt(0) % 5) +
+          '">' +
+          esc(c.brand.slice(0, 1)) +
+          "</span>" +
           esc(c.brand) +
+          "</span>" +
           badge(c) +
           "</div><p>" +
           esc(reason(c)) +
@@ -188,7 +227,21 @@ function render() {
         "</time></div>",
     )
     .join("");
-  $("chat").scrollTop = $("chat").scrollHeight;
+  $("chat").insertAdjacentHTML(
+    "afterbegin",
+    '<span class="day">' +
+      new Date(c.created).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        timeZone: "Asia/Kolkata",
+      }) +
+      " · " +
+      esc(reason(c)) +
+      "</span>",
+  );
+  requestAnimationFrame(() => {
+    $("chat").scrollTop = $("chat").scrollHeight;
+  });
   $("details").innerHTML = [
     ["Failure reason", reason(c)],
     ["Destination", c.city],
@@ -217,7 +270,13 @@ function render() {
     .map(
       (e) =>
         '<div class="event">' +
-        esc(who[e.role] || e.event) +
+        esc(
+          who[e.role]
+            ? who[e.role] + " message"
+            : e.event.startsWith("NDR received")
+              ? "Delivery failed"
+              : e.event,
+        ) +
         "<time>" +
         hour(e.at) +
         " IST</time></div>",
@@ -254,13 +313,25 @@ function compose(c) {
       ? "Day after tomorrow"
       : "Tomorrow";
   const chips = c.pending
-    ? ["Yes", "No"]
+    ? [
+        "Yes",
+        "No",
+        ...(c.pending.date
+          ? [
+              c.pending.slot === "morning"
+                ? "Evening instead"
+                : "Morning instead",
+            ]
+          : []),
+      ]
     : c.reason === "ADDRESS_ISSUE"
       ? ["Flat 8, Lake Road, near Main Gate, PIN " + c.samplePin, "Return it"]
       : [next + " morning", "Pay online", "Return it"];
   box.innerHTML =
     "<p>Reply as customer" +
-    (c.samplePin ? " · Demo PIN " + esc(c.samplePin) : "") +
+    (c.samplePin && c.reason === "ADDRESS_ISSUE"
+      ? " · Demo PIN " + esc(c.samplePin)
+      : "") +
     '</p><div class="chips">' +
     chips.map((t) => "<button>" + esc(t) + "</button>").join("") +
     '</div><form><input aria-label="Customer message" placeholder="Type a message…" required maxlength="1000"><button class="primary">Send →</button></form>';
@@ -380,7 +451,11 @@ if (admin) {
 run(load);
 setInterval(
   () => {
-    if (!document.hidden && !document.querySelector("#composer input")?.value)
+    if (
+      !$("inbox").hidden &&
+      !document.hidden &&
+      !document.querySelector("#composer input")?.value
+    )
       run(load);
   },
   admin ? 60000 : 15000,

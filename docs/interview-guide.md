@@ -26,13 +26,15 @@ The public demo is a practice environment. The private pilot and evaluator use t
 
 ## 2. Follow one delivery from failure to confirmation
 
-1. Open the [demo](https://dellivery-rescue.rayankhanongit.workers.dev). Search for DEMO10482. This customer was unreachable. A fresh demo starts with eight cases and two completed examples.
-2. Click **Customer chat**. In that tab type “Tomorrow morning”. If tomorrow is Sunday, the agent asks again. Try “Day after tomorrow morning” instead. For this exercise choose one of the suggested valid days.
+1. Open the [demo](https://dellivery-rescue.rayankhanongit.workers.dev). Search for DEMO10482. This customer was unreachable. A fresh demo starts with eight cases, two completed examples and one evening proposal awaiting confirmation.
+2. Click **Customer chat**. Check the proposed day and evening slot. The demo picks tomorrow unless that falls on Sunday, in which case it picks the day after tomorrow. The browser sends a correction when you type “Morning instead”.
 3. The browser sends text to the Worker. The Worker reserves the conversation so that two replies cannot edit it at once. It reads the saved language, previous messages and any incomplete answer.
 4. The agent finds a date and a slot. It works in India time. It saves a proposal and repeats it to the customer. At this point there is **no booking**.
-5. Change the slot by typing “evening instead”. Check that the date stays the same. Type “Yes”. Only now can the agent save an approved request and call the TMS adapter.
+5. Look for the corrected morning proposal. Check that the date stays the same. Type “Yes”. Only now can the agent save an approved request and call the TMS adapter.
 6. The demo adapter simulates success. In the pilot the adapter sends a real POST to the TMS with an idempotency key. If acknowledged, the agent records the outcome, closes the chat and updates the inbox. Refresh the desk if needed.
 7. The demo now shows three confirmed rescue actions across eight contacts. Three divided by eight is 37.5%, displayed as 38%. A courier scan is still needed to know whether any package arrived.
+
+8. Open **Insights**. Three recovery actions at a 50% assumed prevention rate represent 1.5 expected avoided returns in a scenario. Multiply by ₹150 and ₹200 to get ₹225–₹300. Moving the slider changes only the estimate. It never changes orders or claims a verified saving.
 
 Try the same idea with an address. Use DEMO10483 and send “Flat 8, Lake Road, near Main Gate, PIN 999999”. Send “110016” after the rejection. The draft preserves the address while replacing only the PIN. Confirm, then read the activity history. This example tests both field collection and the difference between six digits and a serviceable location.
 
@@ -91,6 +93,7 @@ Start with the exported fetch and scheduled functions. The rest of the file supp
 | save | Defined inside change so it remembers this row and its lease. Saves the JSON, a retry or reminder deadline and optional release. It checks for STOP and records suppression before contacting the TMS. |
 | operator | Accepts takeover, release or a permitted template. Taking control cancels the pending proposal. Closed and in-flight cases are protected. |
 | list | Returns up to 50 rows in update order for one scope. Pilot search filters by AWB, brand, city, status and reason before pagination. It removes the contact digest from the response. |
+| insights | Reads the tenant identifier and asks D1 for counts grouped by reason, outcome and elapsed-time band. Returns a small table without customer text. Unlike list, it includes every page in that workspace. |
 | scheduled | Runs without a browser. Checks due cases, advances reminders, retries pending writes, expires old demo sessions and polls pilot pages. Cursor updates and inserts share a batch so an interrupted import can safely restart. |
 
 The anonymous callbacks inside route hand the selected case to turn or operator. The callbacks in scheduled extract case IDs, turn feed rows into new conversations and flatten their fields into groups of SQL values. A timer update checks the previous updated value and requires an unlocked record. This protects a customer reply that arrived while a reminder was being prepared.
@@ -126,11 +129,13 @@ Read turn from top to bottom. Early returns matter. For example, if a customer s
 
 [**src/copy.js**](../src/copy.js) contains languages and phrases. Every phrase has four columns in the same order. **say** takes a conversation and phrase key, finds the selected language column and returns the approved sentence. Unknown keys use a delivery-focused fallback. Fixed text keeps monetary promises out of the agent's own copy.
 
-[**src/model.js**](../src/model.js) is a small local text classifier. **vector** splits words into overlapping groups of three characters. For example, “slot” contains “slo” and “lot”. It counts the groups and normalizes the counts so a longer sentence does not win simply because it is longer. At startup, map builds a representative vector for each set of hand-written examples. **classify** scores the customer's vector against those examples by multiplying corresponding values and adding them. Above a conservative threshold it can route to a slot question, address question or human review. Its fallback redirects to delivery. The 0.23 threshold is a heuristic, not a probability.
+[**src/model.js**](../src/model.js) is a small local text classifier. **vector** splits words into overlapping groups of three characters. For example, “slot” contains “slo” and “lot”. It counts the groups and normalizes the counts so a longer sentence does not win simply because it is longer. At startup, **exemplars** keeps a vector for every example. Earlier versions averaged examples of one type together. A rare Tamil phrase could be diluted by several English phrases. **classify** compares the input with each phrase and keeps the best score for each intent. Multiplying corresponding normalized values and adding them produces cosine similarity. A perfect match scores 1. The best score has to beat the runner-up by at least 0.08. The minimum score is 0.46 for prepaid and return suggestions and 0.34 otherwise. These are heuristics, not probabilities. The default response redirects to delivery options. Similarity can suggest a question, never approve its own action.
+
+[**src/language.js**](../src/language.js) prepares a customer's message. **digits** turns Hindi or Tamil numerals into standard digits and joins a PIN like 110 016. **normalize** standardizes punctuation, spelling, Hindi and Tamil weekdays, time abbreviations and written day counts. It also recognizes explicit corrections. The address parser receives the original spelling with digit normalization only. **uncertain** detects competing dates, incompatible slots, negated instructions and conflicting actions. It clears the old draft through turn and asks for one clear choice. The phrase list in copy.js supplies the localized clarification. This does not cover every way someone might contradict themselves.
 
 This is a hybrid of local natural-language classification, explicit extraction and a state machine. It has no generative model or paid inference call. A classifier can choose a question. It cannot independently commit a return. The trade-off is limited coverage of unfamiliar wording. A next experiment would use a held-out set of paraphrases and native-speaker review.
 
-[**src/demo.js**](../src/demo.js) provides **serviceable**, which checks membership in the demonstration PIN list, and **demo**, which builds eight cases using start. Its asynchronous map creates synthetic conversations. Two go through turn with a no-operation write function and adjusted example times so the dashboard has meaningful starting metrics. Real evaluation does not use these PINs or fake acknowledgements.
+[**src/demo.js**](../src/demo.js) provides **serviceable**, which checks membership in the demonstration PIN list, and **demo**, which builds eight cases using start. Its asynchronous map creates synthetic conversations. An initial evening proposal is prepared for the first case. Two others go through turn with a no-operation write function and adjusted example times so the dashboard has meaningful starting metrics. Real evaluation does not use these PINs or fake acknowledgements.
 
 ## 6. Talking to the transport system · [src/tms.js](../src/tms.js)
 
@@ -176,6 +181,7 @@ There are three safeguards. A database uniqueness constraint prevents duplicate 
 | badge | Chooses a status colour and escapes the displayed state. |
 | api | Sends a request with the browser's session ID and, for the pilot, operator authorization. Returns parsed JSON or raises an error for the screen. |
 | metrics | Counts loaded contacts and acknowledged outcomes, computes the rescue percentage and calculates the median resolution time. For two middle values it averages them. |
+| showView | Responds to Inbox and Insights buttons. Fetches the workspace summary on demand, updates the active navigation and preserves the existing inbox. Reopen Insights to refresh the snapshot. |
 | render | Applies search and filters, selects a matching case and redraws the conversation, room link, timeline and details. It skips rebuilding an unchanged conversation to protect typing. |
 | compose | Chooses demo customer input, confirmation chips, approved operator templates or a closed-state message. In the pilot the customer must use the separate room. Its submit callbacks call send. |
 | load | Fetches the list, initializes a fresh demo if necessary, fetches extra requested pages, then updates metrics, UI and sync time. The internal pageAt helper chooses the pilot search or demo endpoint for a given offset. |
@@ -183,6 +189,14 @@ There are three safeguards. A database uniqueness constraint prevents duplicate 
 | send | Captures the selected case ID, submits a message or operator action, then reloads the list. |
 
 The list click handler changes the selected ID. Search and both dropdowns call render. For pilot searches, reloadFilters waits briefly for typing to pause and requests matching cases from the entire tenant. Refresh calls load. Load more increases the page limit. The pilot button opens the dialog and its form saves the key in the current tab's session storage. Cancel closes the dialog. New demo clears the session and reloads. The interval callback refreshes visible, idle views. The private key should stay on a trusted device.
+
+### How to explain the charts
+
+[**public/insights.js**](../public/insights.js) runs in the browser. **summarize** adds the counts from SQL. Successful recovery actions are retry, address correction and prepaid switch. A confirmed return is resolved but excluded from recovery. **fmt** formats numbers with Indian digit grouping. **bars** converts a count into a percentage of the appropriate denominator. **drawReport** builds the reason chart, ring of outcomes, time bands and slider. Its inner **estimate** function reads the assumed percentage, calculates both ends of the freight range and updates the output without another request.
+
+The inbox tiles describe loaded cases, including the selected pilot filters. Insights covers the whole workspace. The four resolution bands are under 15 minutes, 15–59 minutes, 60–119 minutes and at least 120 minutes. A closed abuse case or STOP does not count as a resolved delivery outcome.
+
+The screenshots are separate static documentation files. [docs/images/inbox.png](images/inbox.png) shows the active chat, [docs/images/insights.png](images/insights.png) shows the calculation, and [docs/images/inbox-phone.png](images/inbox-phone.png) and [docs/images/insights-phone.png](images/insights-phone.png) show the narrow layouts. They contain fictional demo data.
 
 ## 8. The customer interface
 
@@ -198,7 +212,13 @@ Try takeover with both tabs open. The customer can still type while automation i
 
 [**test/agent.test.js**](../test/agent.test.js) uses **fixture** to create an isolated case, fake PIN lookup, list of recorded writes and send helper. Its 13 named test callbacks cover dates, corrections, PIN recovery, STOP, reminders, cancelled proposals, abuse, languages, brand permissions, classifier routing, lost replies, delayed recovery and permanent errors. The lost-reply fake throws once, then returns 500 and 429 before succeeding. A Set checks that every attempt reused the same key.
 
-[**test/worker.test.js**](../test/worker.test.js) uses **setup** to create a temporary in-memory SQLite database. Its prepare and bind methods adapt SQL to the D1 shape. first returns one row, all returns many, run executes a change, and batch executes a list. The local post function creates a fake HTTP request. Three tests exercise the evaluator and opt-out across shipments, pagination and reminders, and session isolation with operator control. The open helper starts a case with a fake key. Mock fetch callbacks return artificial reports and record requested operations. These tests never require a paid API.
+[**test/worker.test.js**](../test/worker.test.js) uses **setup** to create a temporary in-memory SQLite database. Its prepare and bind methods adapt SQL to the D1 shape. first returns one row, all returns many, run executes a change, and batch executes a list. The local post function creates a fake HTTP request. Four tests exercise the evaluator and opt-out across shipments, pagination and reminders, session isolation with operator control and private grouped analytics. The open helper starts a case with a fake key. Mock fetch callbacks return artificial reports and record requested operations. These tests never require a paid API.
+
+[**test/challenge.test.js**](../test/challenge.test.js) holds 32 original cases in a table. Each row supplies messages, an expected action and optional expected fields. The test callback records every write, rejects actions taken before approval and checks the final slot, address or safe response. The first run passed 14. Examples that failed included two competing days, split PINs and negative corrections. After fixes all 32 pass. They are now regression tests. You cannot describe them as unseen evidence.
+
+[**test/insights.test.js**](../test/insights.test.js) has four test callbacks. They check the recovery denominator, zero cases, disputed charges and Roman Tamil replies. The additional API test in worker.test.js opens two demo sessions and verifies that querying one returns only eight scoped records summarized without raw messages.
+
+[**scripts/probe.js**](../scripts/probe.js) is a separate offline experiment. Each of four language patterns is paired with each of three slots on each of seven days. Its fake write function records the proposed payload. It checks that confirmation is required, the next date is correct and a Sunday never results in a booking. That gives 84 combinations. It tests calendar behavior across languages. It cannot tell us how well the agent understands an arbitrary new sentence.
 
 Read [the verification record](verification.md) before quoting numbers. 300/300 means the supplied cases passed under the stated assumptions. There was no independent holdout. 183 positive actions are a proxy. The application cannot infer successful deliveries from those writes alone.
 
@@ -213,6 +233,10 @@ Read [the verification record](verification.md) before quoting numbers. 300/300 
 **What happens if a customer types STOP twice?** The first turn records local suppression, calls the opt-out operation and acknowledges once. Later turns return an empty array. Test this during human mode and during an outage.
 
 **Why does the dashboard say rescued when the payment link is unpaid?** The tile is an operational indicator of a confirmed recovery action. Payment and delivery require separate downstream evidence. In a rollout I would report link sent, paid, dispatched and delivered as separate stages.
+
+**What broke when the inputs changed?** One customer sentence contained both “not morning” and “evening instead”. The parser previously preferred the first slot word it recognized. The correction rule now extracts the replacement and asks for confirmation. If the customer gives two alternatives without choosing, the bot asks again. Demonstrate this by typing “Tuesday morning or Wednesday evening” and then “Yes”. Check that nothing is booked.
+
+**Why use local inference?** The entire similarity calculation fits inside the free Worker. It has no inference API bill and sends no addresses or phone numbers to a model provider. It is a small example-based classifier with limited understanding of new phrasing. The safest response to unclear input is a follow-up question or human review.
 
 **What would you improve first?** Compare actual delivery scans with commitments, add verified access and retention controls, reduce timer backlog, and test natural customer language on unseen cases. Use customer corrections and operator overrides to find systematically misunderstood requests.
 
@@ -233,7 +257,7 @@ Do not claim the API can cancel a booked visit. No cancellation endpoint was sup
 
 Rescue Desk helps customers resolve failed deliveries in English, Hinglish, Hindi and Tamil through a web chat.\
 A local intent classifier and confirmation rules run on Cloudflare Workers with D1, safe TMS retries and an operator inbox.\
-Next I would verify final deliveries against a control group, improve identity checks and test more regional phrasing.
+The dashboard estimates freight savings. Next I would validate them against delivery scans and a control group.
 
 ### Before signing the form
 

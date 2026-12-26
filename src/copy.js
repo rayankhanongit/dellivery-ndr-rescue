@@ -142,6 +142,12 @@ const phrases = {
     "हमारी टीम जाँच करेगी।",
     "எங்கள் குழு சரிபார்க்கும்.",
   ],
+  clarify: [
+    "I haven’t changed the order. Please choose one action, or send one day and one delivery slot.",
+    "Order mein koi badlav nahi hua. Ek option ya ek din aur delivery slot batayein.",
+    "ऑर्डर नहीं बदला है। एक विकल्प या एक दिन और डिलीवरी का समय बताइए।",
+    "ஆர்டரில் மாற்றம் இல்லை. ஒரு விருப்பம் அல்லது ஒரு நாள் மற்றும் டெலிவரி நேரத்தைக் கூறுங்கள்.",
+  ],
   retry: [
     "I couldn’t verify that. Please try again.",
     "Verify nahi hua. Dobara koshish karein.",

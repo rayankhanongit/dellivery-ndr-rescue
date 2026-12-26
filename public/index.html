@@ -12,40 +12,55 @@
       <div class="wrap bar">
         <div class="logo">
           <svg width="32" height="32" viewBox="0 0 32 32">
-            <rect width="32" height="32" rx="9" fill="#9df1bd" />
+            <rect width="32" height="32" rx="9" fill="#819fff" />
             <path
               d="M7 11l9-5 9 5v10l-9 5-9-5zM7 11l9 5 9-5M16 16v10M12 8l9 5"
               fill="none"
-              stroke="#102621"
+              stroke="#081739"
               stroke-width="2"
               stroke-linejoin="round"
             /></svg
           >Rescue Desk
         </div>
-        <span class="org">Dellivery &nbsp; / &nbsp; Last mile</span
-        ><span class="spacer"></span><button id="pilot">Pilot login</button
+        <nav aria-label="Workspace">
+          <button id="inboxView" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 4h18v15H3z M3 13h5l2 3h4l2-3h5" /></svg
+            >Inbox</button
+          ><button id="insightsView" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 20V10h3v10zm7 0V4h3v16zm7 0v-7h3v7z" /></svg
+            >Insights
+          </button>
+        </nav>
+        <span class="spacer"></span><button id="pilot">Pilot login</button
         ><button id="reset">New demo</button><span class="avatar">OP</span>
       </div>
     </header>
     <main class="wrap">
       <div class="heading">
         <div>
-          <h1>Delivery exceptions</h1>
-          <p id="sub">Private demo · Simulated deliveries and TMS writes</p>
+          <h1 id="heading">Delivery exceptions</h1>
+          <p id="sub">
+            Dellivery &nbsp; / &nbsp; Demo workspace · Simulated shipments
+          </p>
         </div>
         <span id="sync" role="status">Connecting…</span>
       </div>
       <section id="metrics"></section>
-      <div class="workspace">
+      <section id="report" hidden></section>
+      <div class="workspace" id="inbox">
         <section class="queue">
           <div class="row">
-            <h2>Inbox <small id="total"></small></h2>
+            <h2>Shipments <small id="total"></small></h2>
             <button
               id="refresh"
               title="Refresh inbox"
               aria-label="Refresh inbox"
             >
-              ↻
+              <svg viewBox="0 0 24 24">
+                <path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7" />
+              </svg>
             </button>
           </div>
           <div class="filters">
@@ -64,13 +79,18 @@
         </section>
         <section class="conversation">
           <div id="title" class="row"></div>
-          <div id="chat" role="log"></div>
+          <div
+            id="chat"
+            role="log"
+            tabindex="0"
+            aria-label="Conversation history"
+          ></div>
           <div id="composer"></div>
         </section>
-        <aside>
+        <aside aria-label="Shipment information">
           <div class="row"><h2>Shipment details</h2></div>
           <div id="details"></div>
-          <h2>Activity</h2>
+          <h2>Activity timeline</h2>
           <div id="timeline"></div>
         </aside>
       </div>

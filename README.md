@@ -2,15 +2,53 @@
 
 [Open Rescue Desk](https://dellivery-rescue.rayankhanongit.workers.dev) · [Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md) · [Interview guide](docs/interview-guide.md) · [Test record](docs/verification.md)
 
-A failed-delivery inbox, multilingual web chat and TMS write-back agent for the [AccioJob India AI Open](https://acciojob.com/aiopen) FDE Build track. The agent combines a small local text classifier with rules, validated fields and explicit customer confirmation. No model API key or paid service is needed.
+A missed courier visit becomes a two-way conversation. Rescue Desk helps customers choose a new slot, correct an address, switch from cash to prepaid or confirm a return in English, Hindi, Hinglish and Tamil. Built for the [AccioJob India AI Open](https://acciojob.com/aiopen) FDE Build track.
 
-## Try it in a private window
+| Live sandbox | Automated checks | Pilot replay | Calendar sweep |
+|---|---|---|---|
+| 5 write paths verified | 53 passed | 300/300 supplied cases | 84/84 scenarios |
+
+[See what was tested](docs/verification.md). The replay uses development examples. The calendar sweep varies the day, slot and language. Neither score predicts live delivery success.
+
+![Rescue Desk with a pending evening slot, customer conversation and event timeline](docs/images/inbox.png)
+
+## Try it in 90 seconds
 
 1. Open the live site. No credentials are required. Each browser session gets eight fictional examples. Demo writes are simulated. Avoid personal information.
-2. Find **DEMO10482**, pick the suggested morning slot and reply **Yes**. Watch the status, metrics and timeline change.
+2. Find **DEMO10482**, choose **Morning instead** and see the evening proposal change. Reply **Yes**. The demo recovery rate moves from 25% to 38%. Open **Insights** and move the slider to see how the assumed return prevention rate changes the estimate.
 3. Find **DEMO10483**. Send `Flat 8, Lake Road, near Main Gate, PIN 999999`, correct it to `110016` and confirm. Demo serviceability uses a short fixture list. Evaluator and pilot requests use the sandbox PIN endpoint.
 4. On an open shipment, click **Customer chat** to open a separate customer tab. Choose **Take over** in the desk, send an approved operator reply and switch back. Click **Resume agent** to restore automation. Send **STOP** from the customer tab to opt out.
 5. Use **New demo** for a fresh session. The two completed examples are seeded fixtures. **Pilot login** is private and unnecessary for grading. With a configured operator key it opens the live sandbox inbox. Actions there can change sandbox shipments.
+
+## From a customer reply to a courier instruction
+
+```mermaid
+flowchart LR
+  T[Open reports] --> Q[Operator inbox]
+  Q <--> C[Customer chat]
+  C --> D{Clear intent?}
+  D -->|No| H[Clarify or hand off]
+  D -->|Yes| V[Validate date or PIN]
+  V --> A{Confirmed?}
+  A -->|Correction| C
+  A -->|Yes| O[Save pending write]
+  O -->|Same key on retries| S[Sandbox TMS]
+  S --> L[Timeline and Insights]
+```
+
+STOP takes a separate path and suppresses further outreach immediately. The classifier runs locally on the Worker. A predicted intent alone cannot authorize a shipment change.
+
+## What did the desk recover?
+
+**Insights** groups all reports in the current workspace, including cases outside the inbox's loaded pages. The savings slider models avoided freight at ₹150–₹200 per return. Only final delivery scans and a comparison cohort can establish real savings.
+
+![Recovery insights with an interactive freight estimate, failure reasons, outcomes and resolution times](docs/images/insights.png)
+
+<details>
+<summary>Mobile screenshots</summary>
+
+[Shipment inbox](docs/images/inbox-phone.png) · [Recovery insights](docs/images/insights-phone.png)
+</details>
 
 ## Feature status
 
@@ -20,7 +58,7 @@ A failed-delivery inbox, multilingual web chat and TMS write-back agent for the 
 | M2 | Paginated polling, key-specific pacing, backoff, durable pending actions and stable idempotency keys |
 | M3 | English, Hindi, Hinglish and Tamil, reasons and follow-ups, address and PIN checks, return, re-attempt and prepaid confirmation, reminder and handoff |
 | M4 | Five sandbox mutations, per-case transcript and event history |
-| M5 | Search, filters, live refresh, separate customer chat, template-based human control and metrics for loaded cases |
+| M5 | Search, filters, live refresh, separate customer chat, template-based human control and loaded-case metrics and workspace-wide analytics |
 | M6 | No external prompts or raw application logs, approved response copy, local suppression plus TMS opt-out |
 | G1 / G2 | Offline harness and proxy cost, per-brand tone, language and action configuration in src/agent.js |
 | Bonus | Live serviceability lookup and native Hindi and Tamil scripts. Outbound voice is out of scope. |
@@ -73,6 +111,7 @@ Extract the supplied sample file outside Git and run the command below. Without 
 
 ```sh
 npm run eval -- /path/to/sample_conversations.jsonl
+node scripts/probe.js
 node scripts/smoke.js
 ```
 
@@ -98,6 +137,4 @@ The one-minute scheduled trigger runs on Cloudflare after deployment. No local c
 
 ## AI usage log
 
-**Development · 26 December 2026** — An AI coding assistant generated the application code, interface, tests and documentation. It also ran the evaluation and deployed the service. The supplied conversations informed the design and tuning. See the [verification record](docs/verification.md) for results and limitations.
-
-**Runtime** — A local classifier routes customer messages. Rules validate delivery details and require confirmation before a booking, address change, payment switch or return. Customer messages stay out of generative AI prompts.
+An AI coding assistant provided substantial help with this project.

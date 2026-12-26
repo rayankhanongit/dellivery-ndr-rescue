@@ -10,6 +10,8 @@ flowchart LR
   A -->|check PIN or confirmed action| R[Rate limited TMS client]
   R -->|Bearer and stable write key| T
   W <--> D[(D1)]
+  D -->|Grouped counts only| I[Recovery insights]
+  I --> O
   O[Operator inbox] <--> W
   H[Private customer web chat] <--> W
   W -->|public demo only| S[Simulated adapter]
@@ -35,11 +37,17 @@ Scope is a key digest or a demo session namespace. The phone is discarded after 
 
 ## Decision and write path
 
-1. Customer input enters the Worker. Check STOP first, including in human mode. Suppress post-closure messages. Detect script and common Roman Hindi words. Apply safety checks, parse structured fields and use a local character trigram classifier for ambiguous routing.
+1. Customer input enters the Worker. Check STOP first, including in human mode. Suppress post-closure messages. Detect script and common Roman Hindi words. Apply safety checks, parse structured fields and use a local character trigram classifier for ambiguous routing. Score each example separately. For an uncertain match, ask for clarification or redirect. Native digits and time phrases are normalized separately from the original address.
 2. Draft fields survive incomplete turns. Read the TMS PIN service before offering an address change. A proposal is a question. A separate affirmative answer authorizes its write. The outbox is saved before the network call. A changed request invalidates the earlier proposal.
 3. Reserve one request every 2.1 seconds per tenant across all isolates. Reject excessive queue depth. Retry temporary network errors, 429s and 5xx up to five attempts with exponential delays and jitter. Honor numeric Retry-After values. Client redirects are disabled to protect the credential.
 4. The idempotency key hashes the NDR, AWB, operation and canonical payload. A lost response and a later outbox replay use the same key. The sandbox must deduplicate it. Permanent errors go to the desk. Temporary uncertainty stays pending. An expired date requires review. A STOP failure suppresses locally even while the external update is pending.
 5. Release the lease after saving. An overlapping turn gets 409. After a crash, a lease expires in three minutes. A timer updates a conversation only if its version is unchanged and it is unlocked. The scheduled handler checks up to 24 due cases per minute, including at most two outbox replays. Reminders can lag during bursts. A successful TMS response closes the action. Payment links and address updates can leave the shipment itself in NDR.
+
+## Reading the dashboard
+
+The inbox calculates a median and counts from loaded rows. Insights issues an on-demand GET /api/insights. A bound scope restricts the SQL query to the current demo or pilot. D1 groups by failure reason, final action and elapsed-time bucket. Only these fields and counts leave the aggregate endpoint. The browser draws a snapshot across the entire scope. Changing the scenario slider requires no server request.
+
+Potential freight avoided = confirmed recovery actions × assumed prevention share × ₹150–₹200. The share starts at 50% for illustration. Returns, opted-out customers and unresolved chats never enter the recovery numerator. The time chart includes acknowledged returns. No financial outcome is recorded in the TMS.
 
 ## Trade-offs and failure boundaries
 
